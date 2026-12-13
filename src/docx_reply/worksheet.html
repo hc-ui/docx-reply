@@ -82,17 +82,24 @@ textarea::placeholder,input::placeholder{color:#697d7a}
 }
 @page{size:A4;margin:15mm}
 @media print{
-  body{background:white;font-size:10pt}
+  body{background:white;font-size:10pt;line-height:1.45}
   main{width:100%;margin:0}
   header,.tools,.tip,.gauge,textarea,#empty,noscript,.state{display:none!important}
-  .metrics{margin:0 0 12pt}
-  h1{font-size:20pt}
-  h2{font-size:11pt}
-  .thread,.thread[hidden],.changes{display:block!important;border-radius:0;box-shadow:none;margin-bottom:10pt}
+  .metrics{margin:0 0 9pt;break-after:avoid}
+  h1{font-size:18pt;margin-bottom:4pt}
+  h2{font-size:11pt;line-height:1.45}
+  .thread,.thread[hidden],.changes{display:block!important;border-radius:0;box-shadow:none;margin-bottom:7pt}
   .thread,.changes li{break-inside:avoid}
-  .opinion,.answer,.changes{display:block;padding:10pt;overflow:visible}
+  .thread:first-child{break-inside:auto}
+  .opinion,.opinion h2{break-after:avoid}
+  .changes h2,.answer .line,.opinion .line{break-after:avoid;margin-bottom:4pt}
+  .changes ol{break-before:avoid}
+  .opinion,.answer,.changes{display:block;padding:6pt 9pt;overflow:visible}
+  .place,.replies,.changes li+li{margin-top:5pt}
+  .number{line-height:18pt}
+  blockquote,.replies{margin-top:3pt;padding:3pt 7pt}
   .answer{border-left:0;border-top:1px solid var(--faint)}
-  .printed{display:block!important;white-space:pre-wrap;margin-top:4pt}
+  .printed{display:block!important;white-space:pre-wrap;orphans:2;widows:2}
   .printed:empty:after{content:"（待填写）";color:var(--muted)}
 }
 </style>
