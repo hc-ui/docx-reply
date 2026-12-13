@@ -1,4 +1,4 @@
-"""Command-line interface: ``docx-reply reviewed.docx [-f md|csv|json] [-o out]``."""
+"""Command-line interface for review extraction and response worksheets."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .html_report import read_responses, render_html
 from .models import Comment, Review
 from .parse import DocxReviewError, extract_review
 from .render import (
@@ -39,12 +40,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "-f",
         "--format",
-        choices=("md", "csv", "json", "docx"),
+        choices=("md", "csv", "json", "docx", "html"),
         default="md",
         help="输出格式：md 修改对照表（默认）/ csv 表格（Excel、WPS 可直接打开）/ "
-        "json 机器可读 / docx Word 版对照表（需配合 -o）",
+        "json 机器可读 / docx Word 版对照表（需配合 -o）/ html 离线填写页",
     )
     parser.add_argument("-o", "--output", help="结果写入该文件（默认打印到标准输出）")
+    parser.add_argument("--responses", metavar="填写页.html", help="把离线填写页里的修改说明带入 Word、Markdown 或 CSV")
     parser.add_argument("--no-revisions", action="store_true", help="不输出修订记录（插入/删除）")
     parser.add_argument(
         "--author",
@@ -59,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "docx" and not args.output:
         print("错误：-f docx 需要用 -o 指定输出文件，例如 -o 修改对照表.docx", file=sys.stderr)
         return 2
+    if args.responses and args.format not in {"docx", "md", "csv"}:
+        print("错误：--responses 仅支持 docx、md 或 csv 格式", file=sys.stderr)
+        return 2
 
     try:
         review = extract_review(args.input)
@@ -68,16 +73,23 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.no_revisions:
         review.revisions = []
+    if args.skip_resolved:
+        review.comments = _drop_resolved(review.comments)
     if args.author:
         # Word sometimes stores author names with stray surrounding spaces
         wanted = {a.strip() for a in args.author}
         review.comments = _filter_comments_by_author(review.comments, wanted)
         review.revisions = [r for r in review.revisions if r.author.strip() in wanted]
-    if args.skip_resolved:
-        review.comments = _drop_resolved(review.comments)
+    answers = None
+    if args.responses:
+        try:
+            answers = read_responses(review, Path(args.responses).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            print(f"错误：无法读取修改说明：{exc}", file=sys.stderr)
+            return 2
 
     try:
-        return _emit(review, args)
+        return _emit(review, args, answers)
     except OSError as exc:
         print(f"错误：无法写入输出文件：{exc}", file=sys.stderr)
         return 2
@@ -106,11 +118,11 @@ def _filter_comments_by_author(comments: list[Comment], wanted: set[str]) -> lis
     """
     kept: list[Comment] = []
     for comment in comments:
-        self_hit = comment.author.strip() in wanted
-        child_kept = _filter_comments_by_author(comment.replies, wanted)
-        if self_hit:
+        if comment.author.strip() in wanted:
             kept.append(comment)
-        elif child_kept:
+            continue
+        child_kept = _filter_comments_by_author(comment.replies, wanted)
+        if child_kept:
             comment.replies = child_kept
             kept.append(comment)
     return kept
@@ -124,7 +136,7 @@ def _write_output(path: Path, *, text: str | None = None, data: bytes | None = N
     path.write_text(text or "", encoding=encoding)
 
 
-def _emit(review: Review, args: argparse.Namespace) -> int:
+def _emit(review: Review, args: argparse.Namespace, answers: list[str] | None = None) -> int:
     out = Path(args.output) if args.output else None
     rev_path = None
     if out is not None:
@@ -133,18 +145,20 @@ def _emit(review: Review, args: argparse.Namespace) -> int:
         if args.format == "csv" and review.revisions:
             rev_path = out.with_name(out.stem + ".revisions.csv")
         # Check both files before writing either. samefile also catches hard links.
-        source = Path(args.input).resolve()
+        sources = [Path(args.input).resolve()]
+        if args.responses:
+            sources.append(Path(args.responses).resolve())
         for target in (out, rev_path):
             if target is None:
                 continue
             resolved = target.resolve()
-            if resolved == source or (resolved.exists() and resolved.samefile(source)):
-                print(f"错误：输出会覆盖原文档，请另选文件名：{target}", file=sys.stderr)
+            if any(resolved == src or (resolved.exists() and resolved.samefile(src)) for src in sources):
+                print(f"错误：输出会覆盖原文档或填写页，请另选文件名：{target}", file=sys.stderr)
                 return 2
 
     if args.format == "docx":
         assert out is not None  # required by main()
-        _write_output(out, data=render_docx(review))
+        _write_output(out, data=render_docx(review, responses=answers))
         print(f"已写入 {out}", file=sys.stderr)
         print(
             f"共 {review.total_comments} 条批注（含 {review.reply_count} 条回复）、{len(review.revisions)} 处修订",
@@ -153,11 +167,13 @@ def _emit(review: Review, args: argparse.Namespace) -> int:
         return 0
 
     if args.format == "md":
-        content = render_markdown(review)
+        content = render_markdown(review, responses=answers)
+    elif args.format == "html":
+        content = render_html(review)
     elif args.format == "json":
         content = render_json(review)
     else:
-        content = render_comments_csv(review)
+        content = render_comments_csv(review, responses=answers)
 
     if out is not None:
         # BOM so that double-clicking the CSV opens correctly in Excel/WPS

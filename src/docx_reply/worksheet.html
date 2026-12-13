@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>修改对照表 · $source</title>
+<style>
+:root{--ink:#192f32;--muted:#556969;--faint:#dbe3df;--teal:#006553;--mint:#e3f3ed;--card:#fff;--soft:#f6f8f7}
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f2;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{width:min(1100px,92%);margin:34px auto 65px}
+header,.line,.tools,.controls,.progress,.actions,.metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.tools,.progress,.metrics{justify-content:space-between}
+header{border-bottom:1px solid #cedbd6;padding-bottom:16px}
+.brand{color:var(--teal);font-weight:750;letter-spacing:.03em}
+.brand svg{display:block;background:var(--teal);color:white;border-radius:9px;padding:6px;width:32px;height:32px}
+.actions{gap:9px}
+button,input,textarea{font:inherit;color:inherit}
+button,input{border:1px solid #c5d2cd;border-radius:8px;background:white;padding:8px 16px;font-size:14px}
+button{cursor:pointer;white-space:nowrap;font-weight:600}
+button:hover{border-color:var(--teal);color:var(--teal)}
+button:focus-visible,input:focus,textarea:focus{outline:3px solid #64b7a2;outline-offset:2px}
+button.primary{color:white;background:var(--teal);border-color:var(--teal)}
+button.primary:hover{background:#004d40}
+h1,h2,p,blockquote,ul,ol{margin:0}
+h1{font:700 clamp(26px,4vw,36px)/1.3 "Songti SC","SimSun",serif;letter-spacing:.045em;margin-bottom:10px}
+h2{font-size:17px;line-height:1.65;font-weight:650;white-space:pre-wrap}
+.metrics{gap:22px;margin:28px 0 22px}
+.title{min-width:0;flex:1 1 340px}
+.file,.tip,.place,time,.changes span,.replies{color:var(--muted);font-size:13px}
+.file{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.file span{white-space:nowrap}
+.gauge{width:min(100%,300px)}
+.progress b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--teal)}
+progress{display:block;width:100%;height:8px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#d8e4df;accent-color:var(--teal);margin-top:8px}
+progress::-webkit-progress-bar{background:#d8e4df}
+progress::-webkit-progress-value{background:var(--teal)}
+.tools{margin:18px 0 7px}
+.controls{gap:4px;padding:4px;background:#e2eae6;border-radius:10px}
+.controls button{background:none;padding:6px 14px;border:0;color:#4b605c}
+.controls button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #18372a22;color:var(--teal)}
+#query{width:min(100%,300px);min-height:40px}
+.tip{margin:12px 0 15px}
+#saveInfo.changed{color:#914b00;font-weight:600}
+.thread,.changes,#empty{border:1px solid var(--faint);border-radius:14px;background:var(--card);box-shadow:0 2px 4px #28443406;margin-bottom:16px}
+.thread{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.opinion,.answer,.changes,#empty{min-width:0;padding:22px 26px}
+.opinion .line{margin-bottom:12px;gap:10px;font-size:14px}
+.number{font:600 13px/28px ui-monospace,Consolas,monospace;background:var(--mint);border-radius:6px;padding:0 8px;color:var(--teal)}
+.word,.state{margin-left:auto;font-size:12px;border-radius:6px;padding:3px 9px;background:#edf1f0;color:#526361}
+.place{margin-top:12px}
+blockquote{margin-top:6px;white-space:pre-wrap;color:#415654;font-size:14px;border-left:3px solid #9cbbaf;padding:3px 12px}
+.replies{margin-top:13px;padding:10px 13px;background:var(--soft);border-radius:8px;list-style:none}
+.replies .replies{border-left:1px solid #aec9bf;margin-top:6px;border-radius:0}
+.replies li+li,.changes li+li{margin-top:10px}
+.replies b{color:var(--teal);margin-right:4px}
+.replies p,.changes p{white-space:pre-wrap;color:var(--ink)}
+.answer{display:flex;flex-direction:column;gap:12px;border-left:1px solid #e7ece9}
+label{font-weight:650}
+.state{background:#fff1d8;color:#8c5007}
+.done .state{color:var(--teal);background:var(--mint)}
+textarea{flex:1 1 auto;width:100%;min-height:128px;padding:13px;border:1px solid #cbd8d3;border-radius:9px;resize:vertical;line-height:1.7;background:#fcfdfc}
+textarea::placeholder,input::placeholder{color:#697d7a}
+.changes h2{margin-bottom:14px}
+.changes ol{padding-left:22px}
+.changes b{margin-right:10px;color:var(--teal)}
+.printed,[hidden]{display:none!important}
+#empty{text-align:center;color:var(--muted)}
+@media(max-width:720px){
+  main{margin:16px auto 34px;width:93%}
+  .thread{display:block}
+  .metrics{margin:20px 0;gap:12px}
+  .opinion,.answer,.changes{padding:17px}
+  .answer{border:0;border-top:1px solid var(--faint)}
+  .gauge,#query,.file b{width:100%}
+  .controls{width:100%}
+  .controls button{flex:1;padding:6px 8px}
+  .word{margin-left:0}
+  .actions{gap:6px}
+  button{padding:9px 12px}
+}
+@page{size:A4;margin:15mm}
+@media print{
+  body{background:white;font-size:10pt}
+  main{width:100%;margin:0}
+  header,.tools,.tip,.gauge,textarea,#empty,noscript,.state{display:none!important}
+  .metrics{margin:0 0 12pt}
+  h1{font-size:20pt}
+  h2{font-size:11pt}
+  .thread,.thread[hidden],.changes{display:block!important;border-radius:0;box-shadow:none;margin-bottom:10pt}
+  .thread,.changes li{break-inside:avoid}
+  .opinion,.answer,.changes{display:block;padding:10pt;overflow:visible}
+  .answer{border-left:0;border-top:1px solid var(--faint)}
+  .printed{display:block!important;white-space:pre-wrap;margin-top:4pt}
+  .printed:empty:after{content:"（待填写）";color:var(--muted)}
+}
+</style>
+</head>
+<body>
+<main data-worksheet="docx-reply-v1">
+<header>
+  <div class="line brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 3H4v18h9M8 8h9m-9 4h5m-5 4h2m4 0 3 3 5-7"/>
+    </svg>docx-reply
+  </div>
+  <div class="actions">
+    <button id="print" type="button">打印全部 / PDF</button>
+    <button id="save" type="button" class="primary">保存填写页</button>
+  </div>
+</header>
+<section class="metrics">
+  <div class="title"><h1>审阅意见对照表</h1>
+    <p class="file"><b id="filename">$source</b><span>$count 条主批注</span><span>$replies 条回复</span><span>$revisions 处修订</span></p>
+  </div>
+  <div class="gauge">
+    <div class="progress"><span>修改说明已填写</span><b id="count" role="status">0 / $count</b></div>
+    <progress aria-label="修改说明填写进度" value="0" max="1"></progress>
+  </div>
+</section>
+<div class="tools">
+  <div class="controls" role="group" aria-label="按填写状态筛选">
+    <button type="button" data-filter="all" aria-pressed="true">全部意见</button>
+    <button type="button" data-filter="todo" aria-pressed="false">待填写</button>
+    <button type="button" data-filter="done" aria-pressed="false">已填写</button>
+  </div>
+  <input type="search" id="query" aria-label="搜索批注" placeholder="搜索批注人、原文、位置或回复" autocomplete="off">
+</div>
+<p class="tip">离线填写，内容不会自动保存。<span role="status" id="saveInfo">关闭前请保存填写页，用下载的副本继续编辑。</span></p>
+<noscript>请允许此文件运行 JavaScript 后再填写、筛选或打印。</noscript>
+<section id="threads" aria-label="批注与修改说明">$cards</section>
+<p id="empty" hidden>没有符合条件的批注，试试清空搜索或切换筛选。</p>
+$changes
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const controls = [...document.querySelectorAll("button[data-filter]")];
+const cards = [...document.querySelectorAll(".thread")].map(node => ({
+  node,
+  input: node.querySelector("textarea"),
+  state: node.querySelector(".state"),
+  printed: node.querySelector(".printed"),
+  terms: node.querySelector(".opinion").textContent.toLowerCase()
+}));
+const info = byId("saveInfo");
+const bar = document.querySelector("progress");
+let filter = "all", dirty = false;
+bar.max = cards.length || 1;
+function display(){
+  const keyword = byId("query").value.trim().toLowerCase();
+  let visible = 0, count = 0;
+  for (const {node, input, done, terms} of cards) {
+    if (done) count++;
+    const matches = filter === "all" || (done ? "done" : "todo") === filter;
+    node.hidden = (!matches && input !== document.activeElement) || !terms.includes(keyword);
+    if (!node.hidden) visible++;
+  }
+  byId("count").textContent = count + " / " + cards.length;
+  bar.value = count;
+  byId("empty").hidden = visible > 0;
+}
+function update(card) {
+  card.done = !!card.input.value.trim();
+  card.node.classList.toggle("done",card.done);
+  card.state.textContent = card.done ? "已填写" : "待填写";
+  card.printed.textContent = card.input.value;
+}
+if (!cards.length) {
+  byId("empty").textContent = "未发现符合条件的批注。";
+  document.querySelector(".tools").hidden = true;
+  document.querySelector(".gauge").hidden = true;
+  document.querySelector(".tip").hidden = true;
+  byId("save").hidden = true;
+}
+for (const card of cards) {
+  update(card);
+  card.input.addEventListener("blur", () => {
+    // Finish the click or tap before a filtered card can collapse under it.
+    if (filter !== "all") setTimeout(display, 120);
+  });
+  card.input.addEventListener("input", () => {
+    update(card);
+    display();
+    dirty = true;
+    info.textContent = "有未保存的修改，关闭前请保存填写页。";
+    info.classList.add("changed");
+  });
+}
+for (const button of controls) button.onclick = () => {
+  filter = button.dataset.filter;
+  controls.forEach(b => b.setAttribute("aria-pressed",String(b === button)));
+  display();
+};
+byId("query").oninput = display;
+byId("print").onclick = () => window.print();
+window.addEventListener("keydown", e => {
+  if (cards.length && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (!e.repeat) byId("save").click();
+  }
+});
+window.addEventListener("beforeprint", () => cards.forEach(update));
+window.addEventListener("beforeunload", e => {
+  if (dirty) { e.preventDefault(); e.returnValue = true; }
+});
+byId("save").onclick = () => {
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelectorAll("textarea").forEach((el, i) => {
+    el.textContent = "\n" + cards[i].input.value;
+  });
+  clone.querySelectorAll(".thread").forEach(el => el.hidden = false);
+  clone.querySelectorAll(".printed").forEach(el => el.textContent = "");
+  clone.querySelectorAll("[data-filter]").forEach(el => el.setAttribute("aria-pressed",String(el.dataset.filter === "all")));
+  clone.querySelector("#query").removeAttribute("value");
+  clone.querySelector("#empty").hidden = true;
+  const message = clone.querySelector("#saveInfo");
+  message.className = "";
+  message.textContent = "已打开保存的副本。继续修改后请再次保存。";
+  const html = "<!doctype html>\n" + clone.outerHTML;
+  const url = URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.download = byId("filename").textContent.replace(/\.docx$$/i,"") + "-修改说明.html";
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),4000);
+  dirty = false;
+  info.textContent = "已请求下载。请确认副本已保存后再关闭。";
+  info.classList.remove("changed");
+};
+display();
+</script>
+</body>
+</html>

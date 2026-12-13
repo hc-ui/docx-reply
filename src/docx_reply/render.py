@@ -8,7 +8,7 @@ import json
 import zipfile
 from xml.sax.saxutils import escape as _xml_escape
 
-from .models import Review
+from .models import Comment, Review
 
 _KIND_ZH = {"insert": "插入", "delete": "删除", "replace": "替换", "move": "移动", "format": "格式"}
 
@@ -46,8 +46,18 @@ def _status(resolved: bool) -> str:
     return "已解决" if resolved else "未解决"
 
 
-def _replies_text(comment, sep: str) -> str:
-    return sep.join(f"{r.author}：{r.text}" for r in comment.replies)
+def _reply_lines(comment: Comment, depth: int = 0):
+    for reply in comment.replies:
+        yield "↳ " * depth + f"{reply.author}：{reply.text}"
+        yield from _reply_lines(reply, depth + 1)
+
+
+def _answers(review: Review, responses: list[str] | None) -> list[str]:
+    if responses is None:
+        return [""] * len(review.comments)
+    if len(responses) != len(review.comments):
+        raise ValueError("修改说明与主批注数量不一致")
+    return responses
 
 
 def _summary(review: Review) -> str:
@@ -60,7 +70,8 @@ def _summary(review: Review) -> str:
     return " ｜ ".join(parts)
 
 
-def render_markdown(review: Review, include_revisions: bool = True) -> str:
+def render_markdown(review: Review, include_revisions: bool = True, *, responses: list[str] | None = None) -> str:
+    answers = _answers(review, responses)
     lines = [f"# 审阅意见对照表：{review.source}", ""]
     lines.append(_summary(review))
     lines.append("")
@@ -78,9 +89,9 @@ def render_markdown(review: Review, include_revisions: bool = True) -> str:
                 _cell(c.author),
                 c.date_short,
                 _cell(c.text),
-                _cell(_replies_text(c, "\n")),
+                _cell("\n".join(_reply_lines(c))),
                 _status(c.resolved),
-                "",
+                _cell(answers[i - 1]),
             ]
             lines.append("| " + " | ".join(row) + " |")
         lines.append("")
@@ -108,7 +119,8 @@ def render_markdown(review: Review, include_revisions: bool = True) -> str:
     return "\n".join(lines)
 
 
-def render_comments_csv(review: Review) -> str:
+def render_comments_csv(review: Review, *, responses: list[str] | None = None) -> str:
+    answers = _answers(review, responses)
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(COMMENT_HEADERS)
@@ -121,9 +133,9 @@ def render_comments_csv(review: Review) -> str:
                 c.author,
                 c.date_short,
                 c.text,
-                _replies_text(c, "\n"),
+                "\n".join(_reply_lines(c)),
                 _status(c.resolved),
-                "",
+                answers[i - 1],
             ]
         )
     return buf.getvalue()
@@ -177,34 +189,47 @@ def _docx_p(text: str = "", bold: bool = False, size: int | None = None) -> str:
     return f'<w:p><w:r>{rpr}<w:t xml:space="preserve">{_xml_escape(text)}</w:t></w:r></w:p>'
 
 
-def _docx_cell(lines: list[str], bold: bool = False) -> str:
-    paragraphs = "".join(_docx_p(line, bold=bold) for line in lines) or "<w:p/>"
-    return f'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>{paragraphs}</w:tc>'
+def _docx_cell(lines: list[str], width: int, bold: bool = False) -> str:
+    paragraphs = "".join(
+        _docx_p(part, bold=bold, size=19) for line in lines for part in line.split("\n")
+    ) or "<w:p/>"
+    shading = '<w:shd w:val="clear" w:fill="DDEDE8"/>' if bold else ""
+    return (
+        f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{shading}'
+        f"</w:tcPr>{paragraphs}</w:tc>"
+    )
 
 
 def _docx_table(headers: list[str], rows: list[list[list[str]]]) -> str:
     borders = "".join(
-        f'<w:{side} w:val="single" w:sz="4" w:color="auto"/>'
+        f'<w:{side} w:val="single" w:sz="4" w:color="B8C9C6"/>'
         for side in ("top", "left", "bottom", "right", "insideH", "insideV")
     )
-    # w:tblGrid is required by the OOXML schema; widths are advisory here
-    # because the table itself is set to 100% width with auto layout
-    grid = "<w:tblGrid>" + "".join('<w:gridCol w:w="1200"/>' for _ in headers) + "</w:tblGrid>"
+    # Each table fills the 15,000 twips between the landscape A4 margins.
+    widths = (
+        [650, 2050, 2300, 1050, 1300, 2800, 1700, 900, 2250]
+        if headers == COMMENT_HEADERS else [650, 2650, 1050, 1300, 1450, 7900]
+    )
+    grid = "<w:tblGrid>" + "".join(f'<w:gridCol w:w="{w}"/>' for w in widths) + "</w:tblGrid>"
     parts = [
         "<w:tbl><w:tblPr>"
-        '<w:tblW w:w="5000" w:type="pct"/>'
+        '<w:tblW w:w="15000" w:type="dxa"/>'
         f"<w:tblBorders>{borders}</w:tblBorders>"
+        '<w:tblLayout w:type="fixed"/>'
         f"</w:tblPr>{grid}"
     ]
-    parts.append("<w:tr>" + "".join(_docx_cell([h], bold=True) for h in headers) + "</w:tr>")
+    parts.append("<w:tr><w:trPr><w:tblHeader/></w:trPr>")
+    parts.extend(_docx_cell([h], widths[i], bold=True) for i, h in enumerate(headers))
+    parts.append("</w:tr>")
     for row in rows:
-        parts.append("<w:tr>" + "".join(_docx_cell(cell) for cell in row) + "</w:tr>")
+        parts.append("<w:tr>" + "".join(_docx_cell(cell, widths[i]) for i, cell in enumerate(row)) + "</w:tr>")
     parts.append("</w:tbl>")
     return "".join(parts)
 
 
-def render_docx(review: Review, include_revisions: bool = True) -> bytes:
+def render_docx(review: Review, include_revisions: bool = True, *, responses: list[str] | None = None) -> bytes:
     """Build a .docx response table (修改对照表) ready to fill in and submit."""
+    answers = _answers(review, responses)
     body: list[str] = [
         _docx_p(f"审阅意见对照表：{review.source}", bold=True, size=32),
         _docx_p(_summary(review)),
@@ -214,7 +239,7 @@ def render_docx(review: Review, include_revisions: bool = True) -> bytes:
     if review.comments:
         rows = []
         for i, c in enumerate(review.comments, 1):
-            replies = [f"{r.author}：{r.text}" for r in c.replies]
+            replies = list(_reply_lines(c))
             rows.append(
                 [
                     [str(i)],
@@ -225,7 +250,7 @@ def render_docx(review: Review, include_revisions: bool = True) -> bytes:
                     c.text.split("\n"),
                     replies,
                     [_status(c.resolved)],
-                    [],
+                    [answers[i - 1]],
                 ]
             )
         body.append(_docx_table(COMMENT_HEADERS, rows))
@@ -248,6 +273,11 @@ def render_docx(review: Review, include_revisions: bool = True) -> bytes:
         ]
         body.append(_docx_table(REVISION_HEADERS, rows))
 
+    body.append(
+        '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+        '<w:pgMar w:top="850" w:right="919" w:bottom="850" w:left="919" '
+        'w:header="425" w:footer="425" w:gutter="0"/></w:sectPr>'
+    )
     document = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'

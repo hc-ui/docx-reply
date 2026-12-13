@@ -3,9 +3,11 @@
 [![CI](https://github.com/hc-ui/docx-reply/actions/workflows/ci.yml/badge.svg)](https://github.com/hc-ui/docx-reply/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-导师批注、盲审返修：把 Word 里的批注和修订一键导出成「修改对照表」，不用再逐条复制。
+把 Word 里的批注、回复和修订整理成修改对照表。可以离线逐条填写、保存进度，再导出带修改说明的 Word 文件。
 
-输出 Markdown / CSV / JSON / Word。零依赖，离线。同系列：[gbt7714-lint](https://github.com/hc-ui/gbt7714-lint) 查参考文献格式。
+支持 HTML、Word、Markdown、CSV 和 JSON。无需第三方依赖。同系列的 [gbt7714-lint](https://github.com/hc-ui/gbt7714-lint) 可检查参考文献格式。
+
+![离线填写页，左侧是批注和原文，右侧填写修改说明，顶部可筛选待办和保存副本](examples/worksheet.png)
 
 ## 为什么需要它
 
@@ -18,7 +20,7 @@
 - **回复线程**：学生/合作者对批注的回复原样带出，主批注与回复不混淆
 - **解决状态**：Word 里"标记为已解决"的批注自动标注，配合 `--skip-resolved` 过滤已处理项
 - **修订全类型**：插入/删除/移动/格式变更都能列出；"选中旧词改新词"产生的紧邻删除+插入自动合并为一条"替换：旧词 → 新词"
-- **四种输出**：Markdown 表格（默认）、CSV（带 BOM，Excel/WPS 双击直接打开不乱码）、JSON（供脚本处理）、**Word 版对照表（.docx，填完直接提交）**
+- **离线填写**。用浏览器搜索和筛选意见，单独记录每条主批注的修改说明。Word 的解决标记和填写进度分别显示。
 
 ## 安装
 
@@ -28,9 +30,27 @@ pip install git+https://github.com/hc-ui/docx-reply.git
 
 无第三方依赖，Python 3.9+。支持 Word 与 WPS 文档。尚未上 PyPI。
 
-## 使用
+## 从批注到可提交的对照表
 
-请给输出文件另取名字。工具会在写入前检查输出文件和 CSV 修订附表，发现任一文件指向原稿就停止。其他同名输出文件仍会被覆盖。
+用仓库中的 [示例文档](examples/sample.docx) 跑一遍完整流程。
+
+```bash
+docx-reply examples/sample.docx -f html -o 返修.html
+```
+
+1. 用浏览器打开 `返修.html`，在每条主批注旁填写修改说明。回复保留在所属批注下。
+2. 点击「保存填写页」，确认下载完成。下次打开下载的副本继续填写。关闭页面前请手动保存，页面不会自动写回磁盘。筛选只影响屏幕上的列表，保存和打印包含当前文件内的全部意见。
+3. 需要 PDF 时点击「打印全部 / PDF」。需要交 Word 时，使用下载的填写页执行以下命令，并按实际保存位置调整路径。
+
+```bash
+docx-reply examples/sample.docx --responses sample-修改说明.html -f docx -o 修改对照表.docx
+```
+
+`--responses` 也支持 Markdown 和 CSV。导入时会核对主批注、回复、位置与顺序。请使用同一份原稿，并保持 `--author`、`--skip-resolved` 等批注筛选参数一致。填写页含批注、原文摘录和你的说明，请按原稿的保密要求妥善保管。
+
+## 其他用法
+
+请给输出文件另取名字。工具会在写入前检查输出文件和 CSV 修订附表，发现任一文件指向原稿或输入的填写页就停止。其他同名输出文件仍会被覆盖。
 
 ```bash
 # 生成 Markdown 修改对照表
@@ -127,7 +147,7 @@ JSON 结构（`-f json`）：
 
 ## Features (English)
 
-- **Made for the revision-response workflow.** The default output is a fillable response table (修改对照表) — the exact artifact students and authors must produce after receiving a reviewed manuscript — not a raw data dump. `-f docx` even writes the table as a Word document ready to hand in.
+- **Offline review worksheet.** Use `-f html -o sheet.html` to fill in answers, filter pending tasks and save an editable copy. Add `--responses saved.html` to the Word, Markdown or CSV export to include your answers.
 - **Complete comment model.** Anchored text (exactly what the reviewer selected), heading-based location, threaded replies from `commentsExtended.xml`, and the resolved flag.
 - **Tracked changes, humanized.** Insertions, deletions, moves and formatting changes (`w:ins` / `w:del` / `w:moveTo` / `w:rPrChange` / `w:pPrChange`) with author and date; an adjacent delete+insert pair by the same author (select-and-retype in Word) is folded into a single readable `old → new` replacement, and moved text is reported once, at its new location.
 - **Whole-document coverage.** Comments and revisions in footnotes, endnotes, headers, footers and text boxes are extracted too, with the story name in the location column; formulas are linearized (`E=mc²`) instead of dropped.

@@ -44,4 +44,6 @@ jobs:
           docx-reply examples/sample.docx
           docx-reply examples/sample.docx -f json
           docx-reply examples/sample.docx -f docx -o table.docx
+          docx-reply examples/sample.docx -f html -o sheet.html
+          docx-reply examples/sample.docx --responses sheet.html -f docx -o filled.docx
           docx-reply examples/sample.docx --skip-resolved --author 王老师
