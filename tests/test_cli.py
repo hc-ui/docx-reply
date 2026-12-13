@@ -38,6 +38,33 @@ def test_write_markdown_file(tmp_path, capsys):
     assert "修改对照表" in out.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("fmt", ["md", "csv", "json", "docx"])
+def test_output_never_replaces_the_reviewed_document(tmp_path, capsys, fmt):
+    path = reviewed_docx(tmp_path)
+    original = path.read_bytes()
+    assert main([str(path), "-f", fmt, "-o", str(path)]) == 2
+    assert "原文档" in capsys.readouterr().err
+    assert path.read_bytes() == original
+    assert not (tmp_path / "reviewed.revisions.csv").exists()
+
+
+def test_csv_checks_sidecar_before_writing_either_file(tmp_path, capsys):
+    import os
+
+    path = reviewed_docx(tmp_path)
+    original = path.read_bytes()
+    out = tmp_path / "table.csv"
+    out.write_bytes(b"existing table")
+    try:
+        os.link(path, tmp_path / "table.revisions.csv")
+    except OSError:
+        pytest.skip("filesystem does not support hard links")
+    assert main([str(path), "-f", "csv", "-o", str(out)]) == 2
+    assert "原文档" in capsys.readouterr().err
+    assert out.read_bytes() == b"existing table"
+    assert path.read_bytes() == original
+
+
 def test_csv_file_has_bom_and_revisions_sidecar(tmp_path):
     path = reviewed_docx(tmp_path)
     out = tmp_path / "对照表.csv"

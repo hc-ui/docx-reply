@@ -30,6 +30,8 @@ pip install git+https://github.com/hc-ui/docx-reply.git
 
 ## 使用
 
+请给输出文件另取名字。工具会在写入前检查输出文件和 CSV 修订附表，发现任一文件指向原稿就停止。其他同名输出文件仍会被覆盖。
+
 ```bash
 # 生成 Markdown 修改对照表
 docx-reply 论文_导师批注.docx -o 修改对照表.md

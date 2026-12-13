@@ -125,8 +125,25 @@ def _write_output(path: Path, *, text: str | None = None, data: bytes | None = N
 
 
 def _emit(review: Review, args: argparse.Namespace) -> int:
+    out = Path(args.output) if args.output else None
+    rev_path = None
+    if out is not None:
+        if not out.name or out.is_dir():
+            raise IsADirectoryError(f"请指定输出文件名：{out}")
+        if args.format == "csv" and review.revisions:
+            rev_path = out.with_name(out.stem + ".revisions.csv")
+        # Check both files before writing either. samefile also catches hard links.
+        source = Path(args.input).resolve()
+        for target in (out, rev_path):
+            if target is None:
+                continue
+            resolved = target.resolve()
+            if resolved == source or (resolved.exists() and resolved.samefile(source)):
+                print(f"错误：输出会覆盖原文档，请另选文件名：{target}", file=sys.stderr)
+                return 2
+
     if args.format == "docx":
-        out = Path(args.output)
+        assert out is not None  # required by main()
         _write_output(out, data=render_docx(review))
         print(f"已写入 {out}", file=sys.stderr)
         print(
@@ -142,14 +159,12 @@ def _emit(review: Review, args: argparse.Namespace) -> int:
     else:
         content = render_comments_csv(review)
 
-    if args.output:
-        out = Path(args.output)
+    if out is not None:
         # BOM so that double-clicking the CSV opens correctly in Excel/WPS
         encoding = "utf-8-sig" if args.format == "csv" else "utf-8"
         _write_output(out, text=content, encoding=encoding)
         written = [str(out)]
-        if args.format == "csv" and review.revisions:
-            rev_path = out.with_name(out.stem + ".revisions.csv")
+        if rev_path is not None:
             _write_output(rev_path, text=render_revisions_csv(review), encoding="utf-8-sig")
             written.append(str(rev_path))
         print("已写入 " + "、".join(written), file=sys.stderr)
